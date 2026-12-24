@@ -10,6 +10,7 @@ from pathlib import Path
 from common.src.helper import date_parser, get_duration_str
 from common.src.ta_redis import RedisArchivist
 from download.src.thumbnails import ThumbManager
+from video.src.likes import liked_ids
 
 
 class SearchProcess:
@@ -19,6 +20,7 @@ class SearchProcess:
         self.response = response
         self.processed = False
         self.position_index = self.get_user_progress(match_video_user_progress)
+        self.liked_id_set = self.get_user_likes(match_video_user_progress)
 
     def process(self):
         """detect type and process"""
@@ -51,6 +53,14 @@ class SearchProcess:
             if not i.get("watched")
         }
         return pos_index
+
+    @staticmethod
+    def get_user_likes(match_video_user_progress) -> set[str] | None:
+        """get user liked video ids"""
+        if not match_video_user_progress:
+            return None
+
+        return set(liked_ids(match_video_user_progress))
 
     def _process_result(self, result):
         """detect which type of data to process"""
@@ -150,6 +160,9 @@ class SearchProcess:
 
         if "playlist" not in video_dict:
             video_dict["playlist"] = []
+
+        if self.liked_id_set is not None:
+            video_dict["liked"] = video_id in self.liked_id_set
 
         return dict(sorted(video_dict.items()))
 

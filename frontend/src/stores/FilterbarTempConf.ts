@@ -7,6 +7,8 @@ interface FilterbarTempConfInterface {
   setFilterHeight: (filterHeight: string) => void;
   showFilterItems: boolean;
   setShowFilterItems: (filterItems: boolean) => void;
+  likedOnly: boolean;
+  setLikedOnly: (likedOnly: boolean) => void;
 }
 
 export const useFilterBarTempConf = create<FilterbarTempConfInterface>(set => ({
@@ -14,4 +16,6 @@ export const useFilterBarTempConf = create<FilterbarTempConfInterface>(set => ({
   setFilterHeight: (filterHeight: string) => set({ filterHeight }),
   showFilterItems: false,
   setShowFilterItems: (showFilterItems: boolean) => set({ showFilterItems }),
+  likedOnly: false,
+  setLikedOnly: (likedOnly: boolean) => set({ likedOnly }),
 }));

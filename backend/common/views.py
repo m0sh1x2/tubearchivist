@@ -168,7 +168,9 @@ class SearchView(ApiBaseView):
                 {"message": "no search query specified"}, status=400
             )
 
-        search_results = SearchForm().multi_search(search_query)
+        search_results = SearchForm().multi_search(
+            search_query, request.user.id
+        )
         return Response(search_results)
 
 

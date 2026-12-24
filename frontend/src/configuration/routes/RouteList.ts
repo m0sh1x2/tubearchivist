@@ -7,6 +7,7 @@ const Routes = {
   ChannelShorts: (id: string) => `/channel/${id}/shorts/`,
   ChannelPlaylist: (id: string) => `/channel/${id}/playlist/`,
   ChannelAbout: (id: string) => `/channel/${id}/about/`,
+  Liked: '/liked/',
   Playlists: '/playlist/',
   Playlist: (id: string) => `/playlist/${id}`,
   Downloads: '/downloads/',

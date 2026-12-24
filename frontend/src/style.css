@@ -749,10 +749,24 @@ video:-webkit-full-screen {
 }
 
 .watch-button,
+.like-button,
 .dot-button,
 .close-button {
   cursor: pointer;
   filter: var(--img-filter);
+}
+
+.like-button {
+  width: 20px;
+  margin-left: 5px;
+}
+
+.like-button.unliked {
+  opacity: 0.45;
+}
+
+.like-button.liked {
+  opacity: 1;
 }
 
 .video-more {
@@ -957,12 +971,14 @@ video:-webkit-full-screen {
   margin-bottom: 1rem;
 }
 
-.video-info-watched {
+.video-info-watched,
+.video-info-liked {
   display: flex;
   align-items: center;
 }
 
-.video-info-watched img {
+.video-info-watched img,
+.video-info-liked img {
   width: 20px;
   margin-left: 5px;
 }

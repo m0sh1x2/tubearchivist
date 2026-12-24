@@ -129,6 +129,7 @@ class VideoSerializer(serializers.Serializer):
     vid_thumb_url = serializers.CharField()
     vid_type = serializers.ChoiceField(choices=VideoTypeEnum.values_known())
     youtube_id = serializers.CharField()
+    liked = serializers.BooleanField(required=False)
     chapters = ChapterItemSerializer(many=True, default=list)
     _index = serializers.CharField(required=False)
     _score = serializers.FloatField(required=False)
@@ -172,6 +173,7 @@ class VideoListQuerySerializer(serializers.Serializer):
     )
     page = serializers.IntegerField(required=False)
     height = serializers.IntegerField(required=False)
+    liked = serializers.BooleanField(required=False)
 
 
 class VideoDeleteQuerySerializer(serializers.Serializer):

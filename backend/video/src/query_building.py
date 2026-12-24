@@ -3,6 +3,7 @@
 from common.src.ta_redis import RedisArchivist
 from playlist.src.index import YoutubePlaylist
 from video.src.constants import OrderEnum, SortEnum, VideoTypeEnum
+from video.src.likes import liked_ids
 
 
 class QueryBuilder:
@@ -38,6 +39,10 @@ class QueryBuilder:
         if watch is not None:
             watch_must_list = self.parse_watch(watch)
             must_list.append(watch_must_list)
+
+        liked = self.request_params.get("liked")
+        if liked:
+            must_list.append(self.parse_liked())
 
         video_type = self.request_params.get("type")
         if video_type:
@@ -78,6 +83,14 @@ class QueryBuilder:
             return None
 
         return {"bool": {"should": ids}}
+
+    def parse_liked(self) -> dict | None:
+        """build liked filter for this user"""
+        ids = liked_ids(self.user_id)
+        if not ids:
+            return None
+
+        return {"terms": {"youtube_id": ids}}
 
     def parse_type(self, video_type: str):
         """parse video type"""

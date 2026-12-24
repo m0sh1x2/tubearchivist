@@ -8,6 +8,7 @@ import About from './pages/About';
 import Channels from './pages/Channels';
 import ErrorPage from './pages/ErrorPage';
 import Home from './pages/Home';
+import Liked from './pages/Liked';
 import Playlist from './pages/Playlist';
 import Playlists from './pages/Playlists';
 import Search from './pages/Search';
@@ -63,6 +64,10 @@ const router = createBrowserRouter(
         {
           index: true,
           element: <Home />,
+        },
+        {
+          path: Routes.Liked,
+          element: <Liked />,
         },
         {
           path: Routes.Video(':videoId'),

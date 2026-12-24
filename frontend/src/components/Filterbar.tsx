@@ -33,6 +33,7 @@ type FilterbarProps = {
   hideWatched: HideWatchedType;
   showSort?: boolean;
   showTypeFilter?: boolean;
+  showLikedFilter?: boolean;
   refreshVideoList: (refresh: boolean) => void;
 };
 
@@ -41,6 +42,7 @@ const Filterbar = ({
   hideWatched,
   showSort = true,
   showTypeFilter = false,
+  showLikedFilter = false,
   refreshVideoList,
 }: FilterbarProps) => {
   const { userConfig, setUserConfig } = useUserConfigStore();
@@ -57,8 +59,14 @@ const Filterbar = ({
   const [showHidden, setShowHidden] = useState(false);
   const [confirmActionLabel, setConfirmActionLabel] = useState<string>();
   const [showActionConfirm, setShowActionConfirm] = useState(false);
-  const { filterHeight, setFilterHeight, showFilterItems, setShowFilterItems } =
-    useFilterBarTempConf();
+  const {
+    filterHeight,
+    setFilterHeight,
+    showFilterItems,
+    setShowFilterItems,
+    likedOnly,
+    setLikedOnly,
+  } = useFilterBarTempConf();
   const { setStartNotification } = useOutletContext() as ChannelBaseOutletContextType;
 
   const currentViewStyle = userConfig[viewStyle];
@@ -208,6 +216,18 @@ const Filterbar = ({
                   <option value="videos">Videos</option>
                   <option value="streams">Streams</option>
                   <option value="shorts">Shorts</option>
+                </select>
+              )}
+              {showLikedFilter && (
+                <select
+                  value={likedOnly ? 'true' : ''}
+                  onChange={event => {
+                    setLikedOnly(event.target.value === 'true');
+                    refreshVideoList(true);
+                  }}
+                >
+                  <option value="">All</option>
+                  <option value="true">Liked only</option>
                 </select>
               )}
               <input

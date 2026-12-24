@@ -6,6 +6,8 @@ from django.contrib.auth.models import (
     PermissionsMixin,
 )
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
 
 class AccountManager(BaseUserManager):
@@ -52,3 +54,12 @@ class Account(AbstractBaseUser, PermissionsMixin):
 
     USERNAME_FIELD = "name"
     REQUIRED_FIELDS = ["password"]
+
+
+@receiver(post_delete, sender=Account)
+def delete_user_likes(sender, instance, **kwargs):
+    """remove likes when a user is deleted"""
+    # pylint: disable=unused-argument
+    from video.src.likes import delete_for_user
+
+    delete_for_user(instance.id)

@@ -21,6 +21,11 @@ urlpatterns = [
         name="api-video-progress",
     ),
     path(
+        "<slug:video_id>/like/",
+        views.VideoLikeView.as_view(),
+        name="api-video-like",
+    ),
+    path(
         "<slug:video_id>/comment/",
         views.VideoCommentView.as_view(),
         name="api-video-comment",

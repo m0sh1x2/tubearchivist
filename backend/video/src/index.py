@@ -21,6 +21,7 @@ from ryd_client import ryd_client
 from user.src.user_config import UserConfig
 from video.src.comments import Comments
 from video.src.constants import VideoTypeEnum
+from video.src.likes import delete_for_video
 from video.src.media_streams import MediaStreamExtractor
 from video.src.subtitle import YoutubeSubtitle
 
@@ -357,6 +358,7 @@ class YoutubeVideo(YouTubeItem, YoutubeSubtitle):
         self.del_in_es()
         self.delete_subtitles()
         self.delete_comments()
+        delete_for_video(self.youtube_id)
 
     def del_in_playlists(self):
         """remove downloaded in playlist"""

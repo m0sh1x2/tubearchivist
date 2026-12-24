@@ -46,7 +46,7 @@ const ChannelVideo = ({ videoType }: ChannelVideoProps) => {
   const videoId = searchParams.get('videoId');
 
   const [refresh, setRefresh] = useState(false);
-  const { filterHeight } = useFilterBarTempConf();
+  const { filterHeight, likedOnly } = useFilterBarTempConf();
 
   const [channelResponse, setChannelResponse] = useState<ApiResponseType<ChannelResponseType>>();
   const [videoResponse, setVideoReponse] =
@@ -86,6 +86,7 @@ const ChannelVideo = ({ videoType }: ChannelVideoProps) => {
         order: userConfig.sort_order,
         type: videoType,
         height: filterHeight,
+        liked: likedOnly || undefined,
       });
       const channelAggs = await loadChannelAggs(channelId);
 
@@ -100,6 +101,7 @@ const ChannelVideo = ({ videoType }: ChannelVideoProps) => {
     userConfig.sort_order,
     userConfig.hide_watched_channel,
     filterHeight,
+    likedOnly,
     currentPage,
     channelId,
     pagination?.current_page,
@@ -171,6 +173,7 @@ const ChannelVideo = ({ videoType }: ChannelVideoProps) => {
           <Filterbar
             viewStyle={ViewStyleNames.Home as ViewStyleNamesType}
             hideWatched={HideWatchedName.Channel as HideWatchedType}
+            showLikedFilter={true}
             refreshVideoList={setRefresh}
           />
         </div>

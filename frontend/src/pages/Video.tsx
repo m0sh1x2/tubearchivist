@@ -15,6 +15,8 @@ import Linkify from '../components/Linkify';
 import loadSimilarVideosById from '../api/loader/loadSimilarVideosById';
 import VideoList from '../components/VideoList';
 import updateWatchedState from '../api/actions/updateWatchedState';
+import likeVideoById from '../api/actions/likeVideoById';
+import unlikeVideoById from '../api/actions/unlikeVideoById';
 import humanFileSize from '../functions/humanFileSize';
 import ScrollToTopOnNavigate from '../components/ScrollToTop';
 import ChannelOverview from '../components/ChannelOverview';
@@ -25,6 +27,7 @@ import formatNumbers from '../functions/formatNumbers';
 import queueReindex from '../api/actions/queueReindex';
 import GoogleCast from '../components/GoogleCast';
 import WatchedCheckBox from '../components/WatchedCheckBox';
+import LikeButton from '../components/LikeButton';
 import convertStarRating from '../functions/convertStarRating';
 import loadPlaylistList, { PlaylistsResponseType } from '../api/loader/loadPlaylistList';
 import PaginationDummy from '../components/PaginationDummy';
@@ -260,6 +263,7 @@ const Video = () => {
           <div className="info-box-item">
             <div>
               <p>Published: {formatDate(video.published)}</p>
+              <p>Added: {formatDate(new Date(video.date_downloaded * 1000))}</p>
               <p>Last refreshed: {formatDate(video.vid_last_refresh)}</p>
               <p className="video-info-watched">
                 Watched:
@@ -270,6 +274,22 @@ const Video = () => {
                       id: videoId,
                       is_watched: status,
                     });
+                  }}
+                  onDone={() => {
+                    setRefreshVideoList(true);
+                  }}
+                />
+              </p>
+              <p className="video-info-liked">
+                Liked:
+                <LikeButton
+                  liked={Boolean(video.liked)}
+                  onClick={async status => {
+                    if (status) {
+                      await likeVideoById(videoId);
+                    } else {
+                      await unlikeVideoById(videoId);
+                    }
                   }}
                   onDone={() => {
                     setRefreshVideoList(true);

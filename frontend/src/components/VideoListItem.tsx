@@ -7,8 +7,11 @@ import iconClose from '/img/icon-close.svg';
 import iconChecked from '/img/icon-seen.svg';
 import iconUnchecked from '/img/icon-unseen.svg';
 import updateWatchedState from '../api/actions/updateWatchedState';
+import likeVideoById from '../api/actions/likeVideoById';
+import unlikeVideoById from '../api/actions/unlikeVideoById';
 import formatDate from '../functions/formatDates';
 import WatchedCheckBox from './WatchedCheckBox';
+import LikeButton from './LikeButton';
 import MoveVideoMenu from './MoveVideoMenu';
 import { useState } from 'react';
 import deleteVideoProgressById from '../api/actions/deleteVideoProgressById';
@@ -22,6 +25,7 @@ type VideoListItemProps = {
   playlistId?: string;
   showReorderButton?: boolean;
   allowInlinePlay?: boolean;
+  showAddedDate?: boolean;
   refreshVideoList: (refresh: boolean) => void;
 };
 
@@ -31,6 +35,7 @@ const VideoListItem = ({
   playlistId,
   showReorderButton = false,
   allowInlinePlay = true,
+  showAddedDate = false,
   refreshVideoList,
 }: VideoListItemProps) => {
   const navigate = useNavigate();
@@ -127,10 +132,26 @@ const VideoListItem = ({
                   }}
                 />
               )}
+              <LikeButton
+                liked={Boolean(video.liked)}
+                onClick={async status => {
+                  if (status) {
+                    await likeVideoById(video.youtube_id);
+                  } else {
+                    await unlikeVideoById(video.youtube_id);
+                  }
+                }}
+                onDone={() => {
+                  refreshVideoList(true);
+                }}
+              />
             </>
           )}
           <span>
-            {formatDate(video.published)} | {video.player.duration_str}
+            {showAddedDate
+              ? formatDate(new Date(video.date_downloaded * 1000))
+              : formatDate(video.published)}{' '}
+            | {video.player.duration_str}
           </span>
         </div>
         <div className="video-desc-details">

@@ -323,6 +323,7 @@ class ChannelDelete(YouTubeItem):
         self._delete_es_videos()
         self._delete_es_comments()
         self._delete_es_subtitles()
+        self._delete_es_likes()
         self.del_in_es()
 
     def _get_folder_path(self):
@@ -359,6 +360,12 @@ class ChannelDelete(YouTubeItem):
             }
         }
         _, _ = ElasticWrap("ta_subtitle/_delete_by_query").post(data)
+
+    def _delete_es_likes(self):
+        """delete all likes from this channel"""
+        from video.src.likes import delete_for_channel
+
+        delete_for_channel(self.youtube_id)
 
     def _delete_playlists(self):
         """delete all indexed playlist from es"""

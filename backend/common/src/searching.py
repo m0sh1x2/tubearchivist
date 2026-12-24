@@ -13,11 +13,13 @@ from common.src.search_processor import SearchProcess
 class SearchForm:
     """build query from search form data"""
 
-    def multi_search(self, search_query):
+    def multi_search(self, search_query, user_id=None):
         """searching through index"""
         path, query, query_type = SearchParser(search_query).run()
         response, _ = ElasticWrap(path).get(data=query)
-        search_results = SearchProcess(response).process()
+        search_results = SearchProcess(
+            response, match_video_user_progress=user_id
+        ).process()
         all_results = self.build_results(search_results)
 
         return {"results": all_results, "queryType": query_type}

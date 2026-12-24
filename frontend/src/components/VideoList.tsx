@@ -10,6 +10,7 @@ type VideoListProps = {
   playlistId?: string;
   showReorderButton?: boolean;
   allowInlinePlay?: boolean;
+  showAddedDate?: boolean;
   refreshVideoList: (refresh: boolean) => void;
 };
 
@@ -19,6 +20,7 @@ const VideoList = ({
   playlistId,
   showReorderButton = false,
   allowInlinePlay = true,
+  showAddedDate = false,
   refreshVideoList,
 }: VideoListProps) => {
   if (!videoList) {
@@ -43,6 +45,7 @@ const VideoList = ({
             playlistId={playlistId}
             showReorderButton={showReorderButton}
             allowInlinePlay={allowInlinePlay}
+            showAddedDate={showAddedDate}
             refreshVideoList={refreshVideoList}
           />
         );

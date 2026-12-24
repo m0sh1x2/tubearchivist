@@ -5,7 +5,10 @@ import subprocess
 from fractions import Fraction
 
 from common.serializers import ErrorResponseSerializer
+from common.src.es_connect import ElasticWrap
 from common.src.helper import calc_is_watched
+from common.src.index_generic import Pagination
+from common.src.search_processor import SearchProcess
 from common.src.ta_redis import RedisArchivist
 from common.src.watched import WatchState
 from common.views_base import AdminWriteOnly, ApiBaseView
@@ -28,6 +31,7 @@ from video.serializers import (
     VideoSerializer,
 )
 from video.src.index import YoutubeVideo
+from video.src.likes import like, liked_ids, unlike
 from video.src.query_building import QueryBuilder
 
 
@@ -42,6 +46,7 @@ class VideoApiListView(ApiBaseView):
     - order:enum=asc|desc
     - type:enum=videos|streams|shorts
     - height:int=px
+    - liked:bool=true|false
     DELETE: delete list of videos
     params:
     - ignore:bool=true|false, add deleted videos to the ignore list
@@ -69,13 +74,60 @@ class VideoApiListView(ApiBaseView):
         data = QueryBuilder(request.user.id, **validated_query).build_data()
         if data == {"query": {"bool": {"must": [None]}}}:
             # skip empty lookup
-            return Response([])
+            pagination_handler = Pagination(request)
+            pagination_handler.validate(0)
+            empty_response = {
+                "data": [],
+                "paginate": pagination_handler.pagination,
+            }
+            return Response(VideoListSerializer(empty_response).data)
+
+        liked = validated_query.get("liked")
+        sort = validated_query.get("sort")
+        if liked and not sort:
+            return self._get_liked_by_like_date(request, data)
 
         self.data = data
         self.get_document_list(request, progress_match=request.user.id)
 
         response_serializer = VideoListSerializer(self.response)
 
+        return Response(response_serializer.data)
+
+    def _get_liked_by_like_date(self, request, data):
+        """return liked videos ordered by liked_date"""
+        like_id_list = liked_ids(request.user.id)
+        data["size"] = min(len(like_id_list), 10000)
+        data["from"] = 0
+        data.pop("sort", None)
+
+        response, status_code = ElasticWrap(self.search_base).get(data=data)
+        processed = SearchProcess(
+            response, match_video_user_progress=request.user.id
+        ).process() or []
+
+        order_index = {
+            youtube_id: idx for idx, youtube_id in enumerate(like_id_list)
+        }
+        processed.sort(
+            key=lambda video: order_index.get(
+                video["youtube_id"], len(like_id_list)
+            )
+        )
+
+        pagination_handler = Pagination(request)
+        pagination_handler.validate(len(processed))
+        page_from = pagination_handler.pagination["page_from"]
+        page_size = pagination_handler.pagination["page_size"]
+        page = processed[page_from : page_from + page_size]
+
+        self.response = {
+            "data": page,
+            "paginate": pagination_handler.pagination,
+        }
+        self.status_code = status_code if page else 404
+
+        response_serializer = VideoListSerializer(self.response)
         return Response(response_serializer.data)
 
     @extend_schema(
@@ -347,9 +399,48 @@ class VideoSimilarView(ApiBaseView):
                 }
             },
         }
-        self.get_document_list(request, pagination=False)
+        self.get_document_list(
+            request, pagination=False, progress_match=request.user.id
+        )
         serializer = VideoSerializer(self.response["data"], many=True)
         return Response(serializer.data)
+
+
+class VideoLikeView(ApiBaseView):
+    """resolves to /api/video/<video_id>/like/
+    POST: like video for current user
+    DELETE: unlike video for current user
+    """
+
+    search_base = "ta_video/_doc/"
+
+    @extend_schema(
+        responses={
+            204: OpenApiResponse(description="video liked"),
+            404: OpenApiResponse(
+                ErrorResponseSerializer(), description="video not found"
+            ),
+        }
+    )
+    def post(self, request, video_id):
+        """like video"""
+        self.get_document(video_id)
+        if self.status_code == 404:
+            error = ErrorResponseSerializer({"error": "video not found"})
+            return Response(error.data, status=404)
+
+        like(request.user.id, video_id)
+        return Response(status=204)
+
+    @extend_schema(
+        responses={
+            204: OpenApiResponse(description="video unliked"),
+        }
+    )
+    def delete(self, request, video_id):
+        """unlike video"""
+        unlike(request.user.id, video_id)
+        return Response(status=204)
 
 
 class StoryboardBase(ApiBaseView):

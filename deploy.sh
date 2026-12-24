@@ -1,214 +1,135 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# Build the local Tube Archivist image and push it to the Zot registry.
+# Usage:
+#   make build
+#   make image
+#   ./deploy.sh
+#   make build TAG=dev PLATFORM=linux/amd64
 
-# deploy all needed project files to different servers:
-# test for local vm for testing
-# blackhole for local production
-# unstable to publish intermediate releases
-# docker to publish regular release
+set -euo pipefail
 
-# create builder:
-# docker buildx create --name tubearchivist
-# docker buildx use tubearchivist
-# docker buildx inspect --bootstrap
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT"
 
-# more details:
-# https://github.com/tubearchivist/tubearchivist/issues/6
+REGISTRY="${REGISTRY:-192.168.0.9:5000}"
+IMAGE_NAMESPACE="${IMAGE_NAMESPACE:-home}"
+IMAGE_NAME="${IMAGE_NAME:-tubearchivist}"
+PLATFORM="${PLATFORM:-linux/arm64}"
+IMAGE="${REGISTRY}/${IMAGE_NAMESPACE}/${IMAGE_NAME}"
+SETTINGS_PATH="backend/config/settings.py"
 
-set -e
-
-function sync_blackhole {
-
-    host="blackhole.lan"
-    
-    rsync -a --progress --delete-after \
-        --exclude ".git" \
-        --exclude ".gitignore" \
-        --exclude "**/cache" \
-        --exclude "**/__pycache__/" \
-        --exclude "**/.pytest_cache/" \
-        --exclude "**/static/" \
-        --exclude "**/node_modules/" \
-        --exclude "**/.env" \
-        --exclude ".venv" \
-        --exclude "db.sqlite3" \
-        --exclude ".mypy_cache" \
-        . -e ssh "$host":tubearchivist
-
-    ssh "$host" 'docker build -t bbilly1/tubearchivist:unstable tubearchivist'
-    ssh "$host" 'docker compose -f docker/docker-compose.yml up -d'
-
+need_cmd() {
+    if ! command -v "$1" >/dev/null 2>&1; then
+        echo "missing required command: $1" >&2
+        exit 1
+    fi
 }
 
-function sync_test {
-
-    # docker commands don't need sudo in testing vm
-    # pass argument to build for specific platform
-
-    host="tubearchivist.local"
-    # make base folder
-    ssh "$host" "mkdir -p docker"
-
-    # copy project files to build image
-    rsync -a --progress --delete-after \
-        --exclude ".git" \
-        --exclude ".gitignore" \
-        --exclude "**/cache" \
-        --exclude "**/__pycache__/" \
-        --exclude "**/.pytest_cache/" \
-        --exclude "**/static/" \
-        --exclude "**/node_modules/" \
-        --exclude "**/.env" \
-        --exclude ".venv" \
-        --exclude "db.sqlite3" \
-        --exclude ".mypy_cache" \
-        . -e ssh "$host":tubearchivist
-
-    # copy default docker-compose file if not exist
-    rsync --progress --ignore-existing docker-compose.yml -e ssh "$host":docker
-
-    if [[ $1 = "amd64" ]]; then
-        platform="linux/amd64"
-    elif [[ $1 = "arm64" ]]; then
-        platform="linux/arm64"
-    elif [[ $1 = "multi" ]]; then
-        platform="linux/amd64,linux/arm64"
-    else
-        platform="linux/amd64"
+base_version() {
+    local version
+    version="$(sed -n 's/^TA_VERSION = "\(.*\)"$/\1/p' "$SETTINGS_PATH")"
+    if [[ -z "${version}" ]]; then
+        echo "could not read TA_VERSION from ${SETTINGS_PATH}" >&2
+        exit 1
     fi
-
-    ssh "$host" "docker buildx build --platform $platform -t bbilly1/tubearchivist:latest tubearchivist --load"
-    ssh "$host" 'docker compose -f docker/docker-compose.yml up -d'
-
+    printf '%s\n' "${version}"
 }
 
-
-# update latest tag compatible es for set and forget
-function sync_latest_es {
-
-    VERSION=$(grep "bbilly1/tubearchivist-es" docker-compose.yml | awk '{print $NF}')
-    printf "\nsync new ES version %s\nContinue?\n" "$VERSION"
-    read -rn 1
-
-    if [[ $(systemctl is-active docker) != 'active' ]]; then
-        echo "starting docker"
-        sudo systemctl start docker
-    fi
-
-    sudo docker image pull docker.elastic.co/elasticsearch/elasticsearch:"$VERSION"
-
-    sudo docker tag \
-        docker.elastic.co/elasticsearch/elasticsearch:"$VERSION" \
-        bbilly1/tubearchivist-es
-
-    sudo docker tag \
-        docker.elastic.co/elasticsearch/elasticsearch:"$VERSION" \
-        bbilly1/tubearchivist-es:"$VERSION"
-
-    sudo docker push bbilly1/tubearchivist-es
-    sudo docker push bbilly1/tubearchivist-es:"$VERSION"
-
+registry_tags() {
+    curl -fsS "http://${REGISTRY}/v2/${IMAGE_NAMESPACE}/${IMAGE_NAME}/tags/list" \
+        | python3 -c 'import json,sys
+data=json.load(sys.stdin)
+for tag in data.get("tags") or []:
+    print(tag)'
 }
 
+next_version() {
+    local base="$1"
+    local max=0
+    local tag
+    local suffix
 
-# publish unstable tag to docker
-function sync_unstable {
-
-    if [[ $(systemctl is-active docker) != 'active' ]]; then
-        echo "starting docker"
-        sudo systemctl start docker
+    if curl -fsS "http://${REGISTRY}/v2/${IMAGE_NAMESPACE}/${IMAGE_NAME}/tags/list" >/dev/null 2>&1; then
+        while IFS= read -r tag; do
+            if [[ "${tag}" =~ ^${base}-([0-9]+)$ ]]; then
+                suffix="${BASH_REMATCH[1]}"
+                if (( suffix > max )); then
+                    max="${suffix}"
+                fi
+            fi
+        done < <(registry_tags)
     fi
 
-    # start amd64 build
-    sudo docker buildx build \
-        --platform linux/amd64 \
-        -t bbilly1/tubearchivist:unstable --push .
-
+    printf '%s-%s\n' "${base}" "$((max + 1))"
 }
 
+need_cmd docker
+need_cmd curl
+need_cmd python3
 
-# new function, sync only tag, build with build server
-function sync_docker {
-
-    # check things
-    if [[ $(git branch --show-current) != 'master' ]]; then
-        echo 'you are not on master, dummy!'
-        return
-    fi
-
-    echo "latest tags:"
-    git tag | sort -rV | head -n 5
-
-    printf "\ncreate new version:\n"
-    read -r VERSION
-
-    echo "push new tag: $VERSION?"
-    read -rn 1
-
-    # create release tag
-    echo "commits since last version:"
-    git log "$(git describe --tags --abbrev=0)"..HEAD --oneline
-    git tag -a "$VERSION" -m "new release version $VERSION"
-    git push origin "$VERSION"
-
-    # update API docs
-    python backend/manage.py spectacular --file ../docs/mkdocs/docs/api/schema.yaml
-
-}
-
-
-# old builder, sync tag, build and push locally
-function sync_docker_old {
-
-    # check things
-    if [[ $(git branch --show-current) != 'master' ]]; then
-        echo 'you are not on master, dummy!'
-        return
-    fi
-
-    if [[ $(systemctl is-active docker) != 'active' ]]; then
-        echo "starting docker"
-        sudo systemctl start docker
-    fi
-
-    echo "latest tags:"
-    git tag | sort -rV | head -n 5
-
-    printf "\ncreate new version:\n"
-    read -r VERSION
-
-    echo "build and push $VERSION?"
-    read -rn 1
-
-    # start build
-    sudo docker buildx build \
-        --platform linux/amd64,linux/arm64 \
-        -t bbilly1/tubearchivist \
-        -t bbilly1/tubearchivist:unstable \
-        -t bbilly1/tubearchivist:"$VERSION" --push .
-
-    # create release tag
-    echo "commits since last version:"
-    git log "$(git describe --tags --abbrev=0)"..HEAD --oneline
-    git tag -a "$VERSION" -m "new release version $VERSION"
-    git push origin "$VERSION"
-
-}
-
-
-if [[ $1 == "blackhole" ]]; then
-    sync_blackhole
-elif [[ $1 == "test" ]]; then
-    sync_test "$2"
-elif [[ $1 == "docker" ]]; then
-    sync_docker
-elif [[ $1 == "unstable" ]]; then
-    sync_unstable
-elif [[ $1 == "es" ]]; then
-    sync_latest_es
-else
-    echo "valid options are: blackhole | test | docker | unstable | es"
+if ! curl -fsS "http://${REGISTRY}/v2/" >/dev/null; then
+    echo "Zot registry is not reachable at http://${REGISTRY}" >&2
+    exit 1
 fi
 
+if ! docker info >/dev/null 2>&1; then
+    echo "Docker is not available" >&2
+    exit 1
+fi
 
-##
-exit 0
+if ! docker info 2>/dev/null | grep -q "${REGISTRY}"; then
+    echo "Docker does not list ${REGISTRY} as an insecure registry." >&2
+    echo "This Zot instance is plain HTTP, so add it to the daemon config:" >&2
+    echo '  {"insecure-registries":["192.168.0.9:5000"]}' >&2
+    echo "Rootless Docker: ~/.config/docker/daemon.json" >&2
+    echo "Then restart Docker and retry." >&2
+    exit 1
+fi
+
+host_platform="linux/$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+if [[ "${PLATFORM}" != "${host_platform}" ]]; then
+    if ! docker run --rm --platform "${PLATFORM}" alpine:3.23 uname -m >/dev/null 2>&1; then
+        echo "Cannot run ${PLATFORM} containers on this ${host_platform} host." >&2
+        if [[ -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ]]; then
+            echo "QEMU is installed, but Docker has not picked it up yet." >&2
+            echo "Restart Docker, then retry:" >&2
+            echo "  systemctl --user restart docker" >&2
+        else
+            echo "exec format error means QEMU user-mode emulation is missing." >&2
+            echo "Install it once with:" >&2
+            echo "  sudo apt-get install -y qemu-user-binfmt binfmt-support" >&2
+        fi
+        echo "Then retry: make build" >&2
+        exit 1
+    fi
+fi
+
+BASE_VERSION="$(base_version)"
+if [[ -n "${TAG:-}" ]]; then
+    VERSION="${TAG}"
+else
+    VERSION="$(next_version "${BASE_VERSION}")"
+fi
+
+GIT_SHA="$(git rev-parse --short HEAD 2>/dev/null || true)"
+if [[ -n "${GIT_SHA}" ]] && ! git diff --quiet --ignore-submodules HEAD 2>/dev/null; then
+    GIT_SHA="${GIT_SHA}-dirty"
+fi
+
+tags=(-t "${IMAGE}:${VERSION}" -t "${IMAGE}:latest")
+if [[ -n "${GIT_SHA}" && "${GIT_SHA}" != "${VERSION}" ]]; then
+    tags+=(-t "${IMAGE}:${GIT_SHA}")
+fi
+
+echo "Building ${IMAGE}:${VERSION} for ${PLATFORM}"
+docker buildx build \
+    --platform "${PLATFORM}" \
+    "${tags[@]}" \
+    --push \
+    .
+
+echo "Pushed ${IMAGE}:${VERSION}"
+echo "Pushed ${IMAGE}:latest"
+if [[ -n "${GIT_SHA}" && "${GIT_SHA}" != "${VERSION}" ]]; then
+    echo "Pushed ${IMAGE}:${GIT_SHA}"
+fi

@@ -754,6 +754,35 @@
                 },
                 "number_of_replicas": "0"
             }
+        },
+        {
+            "index_name": "like",
+            "expected_map": {
+                "user_id": {
+                    "type": "keyword"
+                },
+                "youtube_id": {
+                    "type": "keyword"
+                },
+                "channel_id": {
+                    "type": "keyword"
+                },
+                "liked_date": {
+                    "type": "date",
+                    "format": "epoch_second"
+                }
+            },
+            "expected_set": {
+                "analysis": {
+                    "normalizer": {
+                        "to_lower": {
+                            "type": "custom",
+                            "filter": ["lowercase"]
+                        }
+                    }
+                },
+                "number_of_replicas": "0"
+            }
         }
     ]
 }

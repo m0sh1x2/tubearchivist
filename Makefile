@@ -1,0 +1,18 @@
+REGISTRY ?= 192.168.0.9:5000
+IMAGE_NAMESPACE ?= home
+IMAGE_NAME ?= tubearchivist
+PLATFORM ?= linux/arm64
+TAG ?=
+
+IMAGE := $(REGISTRY)/$(IMAGE_NAMESPACE)/$(IMAGE_NAME)
+
+.PHONY: build image
+build:
+	REGISTRY="$(REGISTRY)" \
+	IMAGE_NAMESPACE="$(IMAGE_NAMESPACE)" \
+	IMAGE_NAME="$(IMAGE_NAME)" \
+	TAG="$(TAG)" \
+	PLATFORM="$(PLATFORM)" \
+	./deploy.sh
+
+image: build

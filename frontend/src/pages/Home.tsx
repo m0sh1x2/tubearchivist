@@ -87,6 +87,7 @@ export type VideoType = {
   vid_thumb_url: string;
   vid_type: string;
   youtube_id: string;
+  liked?: boolean;
 };
 
 export type DownloadsType = {
@@ -125,15 +126,19 @@ const Home = () => {
     useState<ApiResponseType<VideoListByFilterResponseType>>();
   const [continueVideoResponse, setContinueVideoResponse] =
     useState<ApiResponseType<VideoListByFilterResponseType>>();
+  const [lastAddedVideoResponse, setLastAddedVideoResponse] =
+    useState<ApiResponseType<VideoListByFilterResponseType>>();
 
-  const { filterHeight } = useFilterBarTempConf();
+  const { filterHeight, likedOnly } = useFilterBarTempConf();
 
   const { data: videoResponseData } = videoResponse ?? {};
   const { data: continueVideoResponseData } = continueVideoResponse ?? {};
+  const { data: lastAddedVideoResponseData } = lastAddedVideoResponse ?? {};
 
   const videoList = videoResponseData?.data;
   const pagination = videoResponseData?.paginate;
   const continueVideos = continueVideoResponseData?.data;
+  const lastAddedVideos = lastAddedVideoResponseData?.data;
 
   const hasVideos = videoResponseData?.data?.length !== 0;
 
@@ -156,6 +161,7 @@ const Home = () => {
         sort: userConfig.sort_by,
         order: userConfig.sort_order,
         height: filterHeight,
+        liked: likedOnly || undefined,
       });
 
       try {
@@ -163,6 +169,17 @@ const Home = () => {
         setContinueVideoResponse(continueVideoResponse);
       } catch (error) {
         console.log('Server error on continue vids?');
+        console.error(error);
+      }
+
+      try {
+        const lastAddedResponse = await loadVideoListByFilter({
+          sort: 'downloaded',
+          order: 'desc',
+        });
+        setLastAddedVideoResponse(lastAddedResponse);
+      } catch (error) {
+        console.log('Server error on last added vids?');
         console.error(error);
       }
 
@@ -177,6 +194,7 @@ const Home = () => {
     userConfig.hide_watched,
     userConfig.vid_type_filter,
     filterHeight,
+    likedOnly,
     currentPage,
     pagination?.current_page,
     videoId,
@@ -205,6 +223,22 @@ const Home = () => {
           </>
         )}
 
+        {lastAddedVideos && lastAddedVideos.length > 0 && !isTableView && (
+          <>
+            <div className="title-bar">
+              <h1>Last added</h1>
+            </div>
+            <div className={`video-list ${userConfig.view_style_home} ${gridViewGrid}`}>
+              <VideoList
+                videoList={lastAddedVideos}
+                viewStyle={userConfig.view_style_home}
+                refreshVideoList={setRefreshVideoList}
+                showAddedDate={true}
+              />
+            </div>
+          </>
+        )}
+
         <div className="title-bar">
           <h1>Recent Videos</h1>
         </div>
@@ -213,6 +247,7 @@ const Home = () => {
           viewStyle={ViewStyleNames.Home as ViewStyleNamesType}
           hideWatched={HideWatchedName.Home as HideWatchedType}
           showTypeFilter={true}
+          showLikedFilter={true}
           refreshVideoList={setRefreshVideoList}
         />
       </div>

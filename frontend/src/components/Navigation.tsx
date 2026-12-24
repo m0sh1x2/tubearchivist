@@ -26,6 +26,7 @@ const Navigation = () => {
           <div className="nav-item-group">
             <NavigationItem label="home" navigateTo={Routes.Home} />
             <NavigationItem label="channels" navigateTo={Routes.Channels} />
+            <NavigationItem label="liked" navigateTo={Routes.Liked} />
           </div>
           <div className="nav-item-group">
             <NavigationItem label="playlists" navigateTo={Routes.Playlists} />

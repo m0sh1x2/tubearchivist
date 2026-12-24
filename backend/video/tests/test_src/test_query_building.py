@@ -1,5 +1,7 @@
 """test video query building"""
 
+from unittest.mock import patch
+
 import pytest
 from video.src.query_building import QueryBuilder
 
@@ -63,3 +65,41 @@ def test_parse_sort():
     with pytest.raises(ValueError):
         qb = QueryBuilder(user_id=1, sort="stats.view_count", order="invalid")
         qb.parse_sort()
+
+
+def test_parse_liked():
+    """liked query building"""
+    qb = QueryBuilder(user_id=1, liked=True)
+    with patch(
+        "video.src.query_building.liked_ids",
+        return_value=["dQw4w9WgXcQ", "oHg5SJYRHA0"],
+    ):
+        result = qb.parse_liked()
+
+    assert result == {"terms": {"youtube_id": ["dQw4w9WgXcQ", "oHg5SJYRHA0"]}}
+
+    with patch("video.src.query_building.liked_ids", return_value=[]):
+        result = qb.parse_liked()
+
+    assert result is None
+
+
+def test_build_query_liked():
+    """liked filter is added to the video query"""
+    qb = QueryBuilder(user_id=1, liked=True, watch="watched")
+    with patch(
+        "video.src.query_building.liked_ids", return_value=["dQw4w9WgXcQ"]
+    ):
+        result = qb.build_query()
+
+    assert {"terms": {"youtube_id": ["dQw4w9WgXcQ"]}} in result["bool"]["must"]
+    assert {"match": {"player.watched": True}} in result["bool"]["must"]
+
+
+def test_build_data_empty_liked():
+    """empty likes use the empty lookup short circuit"""
+    qb = QueryBuilder(user_id=1, liked=True)
+    with patch("video.src.query_building.liked_ids", return_value=[]):
+        result = qb.build_data()
+
+    assert result == {"query": {"bool": {"must": [None]}}}
