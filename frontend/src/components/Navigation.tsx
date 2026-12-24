@@ -17,7 +17,8 @@ const Navigation = () => {
   };
 
   return (
-    <div className="boxed-content">
+    <div className="app-header">
+      <div className="boxed-content">
       <div className="top-nav">
         <Link to={Routes.Home} className="nav-logo">
           <div></div>
@@ -48,6 +49,7 @@ const Navigation = () => {
             onClick={handleLogout}
           />
         </div>
+      </div>
       </div>
     </div>
   );

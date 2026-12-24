@@ -126,9 +126,11 @@ type VideoPlayerProps = {
   appSettings: AppSettingsConfigType;
   sponsorBlock?: SponsorBlockType;
   embed?: boolean;
+  mini?: boolean;
   autoplay?: boolean;
   onWatchStateChanged?: (status: boolean) => void;
   onVideoEnd?: () => void;
+  onMinimize?: () => void;
   seekToTimestamp?: number;
   setSeekToTimestamp?: (timestamp: number | undefined) => void;
 };
@@ -138,9 +140,11 @@ const VideoPlayer = ({
   appSettings,
   sponsorBlock,
   embed,
+  mini = false,
   autoplay = false,
   onWatchStateChanged,
   onVideoEnd,
+  onMinimize,
   seekToTimestamp,
   setSeekToTimestamp,
 }: VideoPlayerProps) => {
@@ -162,7 +166,9 @@ const VideoPlayer = ({
       videoRef.current.play();
     }
     if (setSeekToTimestamp) setSeekToTimestamp(undefined);
-    window.scroll(0, 0);
+    if (!mini) {
+      window.scroll(0, 0);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seekToTimestamp]);
 
@@ -328,8 +334,12 @@ const VideoPlayer = ({
     });
   });
 
+  useKeyPress('n', () => {
+    onMinimize?.();
+  });
+
   useKeyPress('t', () => {
-    if (embed) {
+    if (embed || mini) {
       return;
     }
 
@@ -342,7 +352,7 @@ const VideoPlayer = ({
   });
 
   useKeyPress('Escape', () => {
-    if (embed) {
+    if (embed || mini) {
       return;
     }
 
@@ -394,9 +404,15 @@ const VideoPlayer = ({
     <>
       <div
         id="player"
-        className={embed ? '' : `player-wrapper ${isTheaterMode ? 'theater-mode' : ''}`}
+        className={
+          embed || mini ? '' : `player-wrapper ${isTheaterMode ? 'theater-mode' : ''}`
+        }
       >
-        <div className={embed ? '' : `video-main ${isTheaterMode ? 'theater-mode' : ''}`}>
+        <div
+          className={
+            embed || mini ? '' : `video-main ${isTheaterMode ? 'theater-mode' : ''}`
+          }
+        >
           <VideoJsPlayer poster={`${getApiUrl()}${videoThumbUrl}`}>
             {video.chapters && video.chapters.length > 0 && (
               <Chapters key={videoId} chapters={video.chapters} />
@@ -488,7 +504,7 @@ const VideoPlayer = ({
                 <td>Toggle fullscreen</td>
                 <td>f</td>
               </tr>
-              {!embed && (
+              {!embed && !mini && (
                 <>
                   <tr>
                     <td>Toggle theater mode</td>
@@ -500,6 +516,10 @@ const VideoPlayer = ({
                   </tr>
                 </>
               )}
+              <tr>
+                <td>Minimize player</td>
+                <td>n</td>
+              </tr>
               <tr>
                 <td>Toggle subtitles (if available)</td>
                 <td>c</td>
@@ -538,7 +558,7 @@ const VideoPlayer = ({
       </dialog>
 
       <div className="sponsorblock" id="sponsorblock">
-        {sponsorBlock?.is_enabled && (
+        {!mini && sponsorBlock?.is_enabled && (
           <>
             {sponsorBlock.segments.length == 0 && (
               <h4>

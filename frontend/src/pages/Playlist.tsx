@@ -21,7 +21,6 @@ import formatDate from '../functions/formatDates';
 import queueReindex from '../api/actions/queueReindex';
 import updateWatchedState from '../api/actions/updateWatchedState';
 import ScrollToTopOnNavigate from '../components/ScrollToTop';
-import EmbeddableVideoPlayer from '../components/EmbeddableVideoPlayer';
 import Button from '../components/Button';
 import loadVideoListByFilter, {
   VideoTypes,
@@ -35,6 +34,9 @@ import NotFound from './NotFound';
 import updatePlaylistSortOrder from '../api/actions/updatePlaylistSortOrder';
 import { useFilterBarTempConf } from '../stores/FilterbarTempConf';
 import { HideWatchedType, HideWatchedName } from '../configuration/constants/HideWatched';
+import ShuffleButton from '../components/ShuffleButton';
+import { usePlayerStore } from '../stores/PlayerStore';
+import { queueFromPlaylistEntries } from '../functions/queueFromVideos';
 
 export type VideoResponseType = {
   data?: VideoType[];
@@ -44,8 +46,9 @@ export type VideoResponseType = {
 const Playlist = () => {
   const { playlistId } = useParams();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const videoId = searchParams.get('videoId');
+  const startQueue = usePlayerStore(state => state.startQueue);
 
   const { userConfig } = useUserConfigStore();
   const { filterHeight } = useFilterBarTempConf();
@@ -134,8 +137,31 @@ const Playlist = () => {
       <title>{`TA | Playlist: ${playlist.playlist_name}`}</title>
       <ScrollToTopOnNavigate />
       <div className="boxed-content">
-        <div className="title-bar">
+        <div className="title-bar shelf-title-bar">
           <h1>{playlist.playlist_name}</h1>
+          <div className="shelf-actions">
+            <ShuffleButton
+              disabled={!palylistEntries?.some(entry => entry.downloaded)}
+              onClick={() => {
+                const firstItem = startQueue({
+                  items: queueFromPlaylistEntries(playlist.playlist_entries),
+                  title: playlist.playlist_name,
+                  shuffle: true,
+                  source: 'shuffle',
+                });
+
+                if (!firstItem) {
+                  return;
+                }
+
+                setSearchParams(params => {
+                  params.set('videoId', firstItem.youtube_id);
+                  params.delete('t');
+                  return params;
+                });
+              }}
+            />
+          </div>
         </div>
         <div className="info-box info-box-3">
           {!isCustomPlaylist && channel && (
@@ -357,8 +383,6 @@ const Playlist = () => {
           refreshVideoList={setRefresh}
         />
       </div>
-
-      <EmbeddableVideoPlayer videoId={videoId} />
 
       <div className={`boxed-content ${gridView}`}>
         <div className={`video-list ${viewStyle} ${gridViewGrid}`}>

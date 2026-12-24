@@ -16,17 +16,20 @@ import {
   ViewStylesEnum,
 } from '../configuration/constants/ViewStyle';
 import ScrollToTopOnNavigate from '../components/ScrollToTop';
-import EmbeddableVideoPlayer from '../components/EmbeddableVideoPlayer';
 import { useUserConfigStore } from '../stores/UserConfigStore';
 import { ApiResponseType } from '../functions/APIClient';
 import { useFilterBarTempConf } from '../stores/FilterbarTempConf';
 import { HideWatchedName, HideWatchedType } from '../configuration/constants/HideWatched';
+import ShuffleButton from '../components/ShuffleButton';
+import { usePlayerStore } from '../stores/PlayerStore';
+import { queueFromVideos } from '../functions/queueFromVideos';
 
 const Liked = () => {
   const { userConfig } = useUserConfigStore();
   const { currentPage, setCurrentPage } = useOutletContext() as OutletContextType;
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const videoId = searchParams.get('videoId');
+  const startQueue = usePlayerStore(state => state.startQueue);
 
   const [refreshVideoList, setRefreshVideoList] = useState(false);
   const [videoResponse, setVideoReponse] =
@@ -76,11 +79,32 @@ const Liked = () => {
       <title>TubeArchivist | Liked</title>
       <ScrollToTopOnNavigate />
 
-      <EmbeddableVideoPlayer videoId={videoId} />
-
       <div className={`boxed-content ${gridView}`}>
-        <div className="title-bar">
+        <div className="title-bar shelf-title-bar">
           <h1>Liked Videos</h1>
+          <div className="shelf-actions">
+            <ShuffleButton
+              disabled={!videoList?.length}
+              onClick={() => {
+                const firstItem = startQueue({
+                  items: queueFromVideos(videoList),
+                  title: 'Liked videos',
+                  shuffle: true,
+                  source: 'shuffle',
+                });
+
+                if (!firstItem) {
+                  return;
+                }
+
+                setSearchParams(params => {
+                  params.set('videoId', firstItem.youtube_id);
+                  params.delete('t');
+                  return params;
+                });
+              }}
+            />
+          </div>
         </div>
 
         <Filterbar

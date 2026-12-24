@@ -18,12 +18,15 @@ def make_pagination(monkeypatch):
         Mock(DATA_UPLOAD_MAX_NUMBER_FIELDS=1000),
     )
 
-    def build(page, page_size):
+    def build(page, page_size, query_page_size=None):
         config = Mock()
         config.return_value.get_value.return_value = page_size
         monkeypatch.setattr("common.src.index_generic.UserConfig", config)
         request = Mock()
-        request.GET = QueryDict(f"page={page}&channel=test", encoding="utf-8")
+        query = f"page={page}&channel=test"
+        if query_page_size is not None:
+            query += f"&page_size={query_page_size}"
+        request.GET = QueryDict(query, encoding="utf-8")
         return Pagination(request)
 
     return build
@@ -88,3 +91,19 @@ def test_page_beyond_result_window(make_pagination, page, page_size):
     """reject offsets outside the result window before querying"""
     with pytest.raises(ValidationError):
         make_pagination(page, page_size)
+
+
+def test_page_size_query_override(make_pagination):
+    """optional page_size query param overrides the user default"""
+    result = make_pagination(2, 25, query_page_size=12).pagination
+    assert result["page_size"] == 12
+    assert result["page_from"] == 12
+    assert result["params"] == "channel=test"
+
+
+@pytest.mark.parametrize("query_page_size", ["0", "101", "abc", ""])
+def test_page_size_query_fallback(make_pagination, query_page_size):
+    """invalid page_size values fall back to the user default"""
+    result = make_pagination(1, 25, query_page_size=query_page_size).pagination
+    assert result["page_size"] == 25
+    assert result["params"] == "channel=test"

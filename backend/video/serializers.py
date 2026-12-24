@@ -172,6 +172,7 @@ class VideoListQuerySerializer(serializers.Serializer):
         choices=VideoTypeEnum.values_known(), required=False
     )
     page = serializers.IntegerField(required=False)
+    page_size = serializers.IntegerField(required=False, min_value=1, max_value=100)
     height = serializers.IntegerField(required=False)
     liked = serializers.BooleanField(required=False)
 

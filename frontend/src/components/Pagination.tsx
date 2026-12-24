@@ -18,9 +18,16 @@ export type PaginationType = {
 interface Props {
   pagination: PaginationType;
   setPage: (page: number) => void;
+  pageParam?: string;
+  enableKeyboard?: boolean;
 }
 
-const Pagination = ({ pagination, setPage }: Props) => {
+const Pagination = ({
+  pagination,
+  setPage,
+  pageParam = 'page',
+  enableKeyboard = true,
+}: Props) => {
   const { total_hits, params, prev_pages, current_page, next_pages, last_page, max_hits } =
     pagination;
   const [searchParams] = useSearchParams();
@@ -38,8 +45,20 @@ const Pagination = ({ pagination, setPage }: Props) => {
     hasParams = params.length > 0;
   }
 
+  const pageHref = (page: number) => {
+    if (hasParams) {
+      return `?${pageParam}=${page}&${params}`;
+    }
+
+    return `?${pageParam}=${page}`;
+  };
+
   const handleKeyEvent = useCallback(
     (event: KeyboardEvent) => {
+      if (!enableKeyboard) {
+        return;
+      }
+
       const { code } = event;
 
       if (code === 'ArrowRight' && videoId === null) {
@@ -68,16 +87,20 @@ const Pagination = ({ pagination, setPage }: Props) => {
         setPage(currentPage - 1);
       }
     },
-    [currentPage, lastPage, setPage, totalHits, videoId],
+    [currentPage, enableKeyboard, lastPage, setPage, totalHits, videoId],
   );
 
   useEffect(() => {
+    if (!enableKeyboard) {
+      return;
+    }
+
     window.addEventListener('keydown', handleKeyEvent);
 
     return () => {
       window.removeEventListener('keydown', handleKeyEvent);
     };
-  }, [handleKeyEvent]);
+  }, [enableKeyboard, handleKeyEvent]);
 
   return (
     <div className="pagination">
@@ -107,7 +130,7 @@ const Pagination = ({ pagination, setPage }: Props) => {
                     return (
                       <Fragment key={page}>
                         <Link
-                          to={`${Routes.Home}?page=${page}&${params}`}
+                          to={`${Routes.Home}${pageHref(page)}`}
                           className="pagination-item"
                           onClick={event => {
                             event.preventDefault();
@@ -122,7 +145,7 @@ const Pagination = ({ pagination, setPage }: Props) => {
                     return (
                       <Fragment key={page}>
                         <Link
-                          to={`${Routes.Home}?page=${page}`}
+                          to={`${Routes.Home}${pageHref(page)}`}
                           className="pagination-item"
                           onClick={event => {
                             event.preventDefault();
@@ -151,7 +174,7 @@ const Pagination = ({ pagination, setPage }: Props) => {
                         <Fragment key={page}>
                           <a
                             className="pagination-item"
-                            href={`?page=${page}&${params}`}
+                            href={pageHref(page)}
                             onClick={event => {
                               event.preventDefault();
                               setPage(page);
@@ -166,7 +189,7 @@ const Pagination = ({ pagination, setPage }: Props) => {
                         <Fragment key={page}>
                           <a
                             className="pagination-item"
-                            href={`?page=${page}`}
+                            href={pageHref(page)}
                             onClick={event => {
                               event.preventDefault();
                               setPage(page);
@@ -186,7 +209,7 @@ const Pagination = ({ pagination, setPage }: Props) => {
                   {hasParams && (
                     <a
                       className="pagination-item"
-                      href={`?page=${lastPage}&${params}`}
+                      href={pageHref(lastPage)}
                       onClick={event => {
                         event.preventDefault();
                         setPage(lastPage || 0);
@@ -200,7 +223,7 @@ const Pagination = ({ pagination, setPage }: Props) => {
                   {!hasParams && (
                     <a
                       className="pagination-item"
-                      href={`?page=${lastPage}`}
+                      href={pageHref(lastPage)}
                       onClick={event => {
                         event.preventDefault();
                         setPage(lastPage || 0);

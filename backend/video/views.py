@@ -47,6 +47,7 @@ class VideoApiListView(ApiBaseView):
     - type:enum=videos|streams|shorts
     - height:int=px
     - liked:bool=true|false
+    - page_size:int=1-100
     DELETE: delete list of videos
     params:
     - ignore:bool=true|false, add deleted videos to the ignore list

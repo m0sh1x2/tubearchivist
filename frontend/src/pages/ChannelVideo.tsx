@@ -13,7 +13,6 @@ import {
 import ChannelOverview from '../components/ChannelOverview';
 import loadChannelById, { ChannelResponseType } from '../api/loader/loadChannelById';
 import ScrollToTopOnNavigate from '../components/ScrollToTop';
-import EmbeddableVideoPlayer from '../components/EmbeddableVideoPlayer';
 import updateWatchedState from '../api/actions/updateWatchedState';
 import Button from '../components/Button';
 import loadVideoListByFilter, {
@@ -29,6 +28,9 @@ import { FileSizeUnits } from '../api/actions/updateUserConfig';
 import { ApiResponseType } from '../functions/APIClient';
 import { useFilterBarTempConf } from '../stores/FilterbarTempConf';
 import { HideWatchedName, HideWatchedType } from '../configuration/constants/HideWatched';
+import ShuffleButton from '../components/ShuffleButton';
+import { usePlayerStore } from '../stores/PlayerStore';
+import { queueFromVideos } from '../functions/queueFromVideos';
 
 type ChannelParams = {
   channelId: string;
@@ -42,8 +44,9 @@ const ChannelVideo = ({ videoType }: ChannelVideoProps) => {
   const { channelId } = useParams() as ChannelParams;
   const { userConfig } = useUserConfigStore();
   const { currentPage, setCurrentPage } = useOutletContext() as OutletContextType;
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const videoId = searchParams.get('videoId');
+  const startQueue = usePlayerStore(state => state.startQueue);
 
   const [refresh, setRefresh] = useState(false);
   const { filterHeight, likedOnly } = useFilterBarTempConf();
@@ -170,15 +173,43 @@ const ChannelVideo = ({ videoType }: ChannelVideoProps) => {
         </div>
 
         <div className={`boxed-content ${gridView}`}>
-          <Filterbar
-            viewStyle={ViewStyleNames.Home as ViewStyleNamesType}
-            hideWatched={HideWatchedName.Channel as HideWatchedType}
-            showLikedFilter={true}
-            refreshVideoList={setRefresh}
-          />
-        </div>
+          <div className="shelf-title-bar">
+            <Filterbar
+              viewStyle={ViewStyleNames.Home as ViewStyleNamesType}
+              hideWatched={HideWatchedName.Channel as HideWatchedType}
+              showLikedFilter={true}
+              refreshVideoList={setRefresh}
+            />
+            <ShuffleButton
+              disabled={!videoList?.length}
+              onClick={() => {
+                void (async () => {
+                  const videos = await loadVideoListByFilter({
+                    channel: channelId,
+                    pageSize: 100,
+                    type: videoType,
+                  });
+                  const firstItem = startQueue({
+                    items: queueFromVideos(videos.data?.data),
+                    title: channel?.channel_name || 'Channel videos',
+                    shuffle: true,
+                    source: 'shuffle',
+                  });
 
-        <EmbeddableVideoPlayer videoId={videoId} />
+                  if (!firstItem) {
+                    return;
+                  }
+
+                  setSearchParams(params => {
+                    params.set('videoId', firstItem.youtube_id);
+                    params.delete('t');
+                    return params;
+                  });
+                })();
+              }}
+            />
+          </div>
+        </div>
 
         <div className={`boxed-content ${gridView}`}>
           <div className={`video-list ${viewStyle} ${gridViewGrid}`}>

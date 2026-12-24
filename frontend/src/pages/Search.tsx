@@ -6,7 +6,6 @@ import ChannelList from '../components/ChannelList';
 import PlaylistList from '../components/PlaylistList';
 import SubtitleList from '../components/SubtitleList';
 import { ViewStylesEnum } from '../configuration/constants/ViewStyle';
-import EmbeddableVideoPlayer from '../components/EmbeddableVideoPlayer';
 import SearchExampleQueries from '../components/SearchExampleQueries';
 import { useUserConfigStore } from '../stores/UserConfigStore';
 import { ApiResponseType } from '../functions/APIClient';
@@ -94,8 +93,6 @@ const Search = () => {
   return (
     <>
       <title>TubeArchivist</title>
-
-      <EmbeddableVideoPlayer videoId={videoId} />
 
       <div className={`boxed-content ${gridView}`}>
         <div className="title-bar">

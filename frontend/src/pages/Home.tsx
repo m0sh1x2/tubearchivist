@@ -18,12 +18,14 @@ import {
   ViewStylesEnum,
 } from '../configuration/constants/ViewStyle';
 import ScrollToTopOnNavigate from '../components/ScrollToTop';
-import EmbeddableVideoPlayer from '../components/EmbeddableVideoPlayer';
 import { SponsorBlockType } from './Video';
 import { useUserConfigStore } from '../stores/UserConfigStore';
 import { ApiResponseType } from '../functions/APIClient';
 import { useFilterBarTempConf } from '../stores/FilterbarTempConf';
 import { HideWatchedName, HideWatchedType } from '../configuration/constants/HideWatched';
+import ShuffleButton from '../components/ShuffleButton';
+import { usePlayerStore } from '../stores/PlayerStore';
+import { queueFromVideos } from '../functions/queueFromVideos';
 
 export type PlayerType = {
   watched: boolean;
@@ -114,13 +116,29 @@ export type ConfigType = {
   downloads: DownloadsType;
 };
 
+const CONTINUE_LIMIT_OPTIONS = [6, 12, 18, 24];
+const CONTINUE_LIMIT_STORAGE_KEY = 'continueWatchingLimit';
+const DEFAULT_CONTINUE_LIMIT = 12;
+
+const readContinueLimit = () => {
+  const storedLimit = Number(localStorage.getItem(CONTINUE_LIMIT_STORAGE_KEY));
+  if (CONTINUE_LIMIT_OPTIONS.includes(storedLimit)) {
+    return storedLimit;
+  }
+
+  return DEFAULT_CONTINUE_LIMIT;
+};
+
 const Home = () => {
   const { userConfig } = useUserConfigStore();
   const { currentPage, setCurrentPage } = useOutletContext() as OutletContextType;
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const videoId = searchParams.get('videoId');
+  const continuePageFromUrl = Number(searchParams.get('continuePage'));
+  const continuePage = Number.isNaN(continuePageFromUrl) ? 0 : continuePageFromUrl;
 
   const [refreshVideoList, setRefreshVideoList] = useState(false);
+  const [continueLimit, setContinueLimit] = useState(readContinueLimit);
 
   const [videoResponse, setVideoReponse] =
     useState<ApiResponseType<VideoListByFilterResponseType>>();
@@ -130,6 +148,40 @@ const Home = () => {
     useState<ApiResponseType<VideoListByFilterResponseType>>();
 
   const { filterHeight, likedOnly } = useFilterBarTempConf();
+  const startQueue = usePlayerStore(state => state.startQueue);
+
+  const handleShuffleVideos = async () => {
+    const videos = await loadVideoListByFilter({
+      pageSize: 100,
+      watch:
+        userConfig.hide_watched === null
+          ? null
+          : ((userConfig.hide_watched
+              ? WatchTypesEnum.Watched
+              : WatchTypesEnum.Unwatched) as WatchTypes),
+      type: userConfig.vid_type_filter as VideoTypes,
+      sort: userConfig.sort_by,
+      order: userConfig.sort_order,
+      height: filterHeight,
+      liked: likedOnly || undefined,
+    });
+    const firstItem = startQueue({
+      items: queueFromVideos(videos.data?.data),
+      title: 'Shuffled videos',
+      shuffle: true,
+      source: 'shuffle',
+    });
+
+    if (!firstItem) {
+      return;
+    }
+
+    setSearchParams(params => {
+      params.set('videoId', firstItem.youtube_id);
+      params.delete('t');
+      return params;
+    });
+  };
 
   const { data: videoResponseData } = videoResponse ?? {};
   const { data: continueVideoResponseData } = continueVideoResponse ?? {};
@@ -138,6 +190,7 @@ const Home = () => {
   const videoList = videoResponseData?.data;
   const pagination = videoResponseData?.paginate;
   const continueVideos = continueVideoResponseData?.data;
+  const continuePagination = continueVideoResponseData?.paginate;
   const lastAddedVideos = lastAddedVideoResponseData?.data;
 
   const hasVideos = videoResponseData?.data?.length !== 0;
@@ -146,6 +199,24 @@ const Home = () => {
   const gridView = isGridView ? `boxed-${userConfig.grid_items}` : '';
   const gridViewGrid = isGridView ? `grid-${userConfig.grid_items}` : '';
   const isTableView = userConfig.view_style_home === ViewStylesEnum.Table;
+
+  const setContinuePage = (page: number) => {
+    setSearchParams(params => {
+      if (page === 0) {
+        params.delete('continuePage');
+      } else {
+        params.set('continuePage', page.toString());
+      }
+
+      return params;
+    });
+  };
+
+  const handleContinueLimitChange = (limit: number) => {
+    localStorage.setItem(CONTINUE_LIMIT_STORAGE_KEY, limit.toString());
+    setContinueLimit(limit);
+    setContinuePage(0);
+  };
 
   useEffect(() => {
     (async () => {
@@ -163,14 +234,6 @@ const Home = () => {
         height: filterHeight,
         liked: likedOnly || undefined,
       });
-
-      try {
-        const continueVideoResponse = await loadVideoListByFilter({ watch: 'continue' });
-        setContinueVideoResponse(continueVideoResponse);
-      } catch (error) {
-        console.log('Server error on continue vids?');
-        console.error(error);
-      }
 
       try {
         const lastAddedResponse = await loadVideoListByFilter({
@@ -200,18 +263,49 @@ const Home = () => {
     videoId,
   ]);
 
+  useEffect(() => {
+    (async () => {
+      try {
+        const continueResponse = await loadVideoListByFilter({
+          watch: 'continue',
+          page: continuePage,
+          pageSize: continueLimit,
+        });
+        setContinueVideoResponse(continueResponse);
+      } catch (error) {
+        console.log('Server error on continue vids?');
+        console.error(error);
+      }
+    })();
+  }, [continuePage, continueLimit, refreshVideoList, videoId]);
+
   return (
     <>
       <title>TubeArchivist</title>
       <ScrollToTopOnNavigate />
 
-      <EmbeddableVideoPlayer videoId={videoId} />
-
       <div className={`boxed-content ${gridView}`}>
         {continueVideos && continueVideos.length > 0 && !isTableView && (
-          <>
-            <div className="title-bar">
+          <section className="home-shelf">
+            <div className="title-bar shelf-title-bar">
               <h1>Continue Watching</h1>
+              <label className="shelf-limit">
+                Show
+                <select
+                  value={continueLimit}
+                  onChange={event => {
+                    handleContinueLimitChange(Number(event.target.value));
+                  }}
+                >
+                  {CONTINUE_LIMIT_OPTIONS.map(limit => {
+                    return (
+                      <option key={limit} value={limit}>
+                        {limit}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
             </div>
             <div className={`video-list ${userConfig.view_style_home} ${gridViewGrid}`}>
               <VideoList
@@ -220,11 +314,19 @@ const Home = () => {
                 refreshVideoList={setRefreshVideoList}
               />
             </div>
-          </>
+            {continuePagination && (
+              <Pagination
+                pagination={continuePagination}
+                setPage={setContinuePage}
+                pageParam="continuePage"
+                enableKeyboard={false}
+              />
+            )}
+          </section>
         )}
 
         {lastAddedVideos && lastAddedVideos.length > 0 && !isTableView && (
-          <>
+          <section className="home-shelf">
             <div className="title-bar">
               <h1>Last added</h1>
             </div>
@@ -236,11 +338,14 @@ const Home = () => {
                 showAddedDate={true}
               />
             </div>
-          </>
+          </section>
         )}
 
-        <div className="title-bar">
+        <div className="title-bar shelf-title-bar">
           <h1>Recent Videos</h1>
+          <div className="shelf-actions">
+            <ShuffleButton disabled={!videoList?.length} onClick={() => void handleShuffleVideos()} />
+          </div>
         </div>
 
         <Filterbar

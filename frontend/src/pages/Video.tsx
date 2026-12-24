@@ -1,7 +1,6 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import loadVideoById, { VideoResponseType } from '../api/loader/loadVideoById';
-import { Fragment, useEffect, useState } from 'react';
-import VideoPlayer from '../components/VideoPlayer';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import iconEye from '/img/icon-eye.svg';
 import iconThumb from '/img/icon-thumb.svg';
 import iconStarFull from '/img/icon-star-full.svg';
@@ -48,6 +47,7 @@ import { ApiResponseType } from '../functions/APIClient';
 import VideoThumbnail from '../components/VideoThumbail';
 import { ViewStylesEnum, ViewStylesType } from '../configuration/constants/ViewStyle';
 import bitsToBytes from '../functions/bitsToBytes';
+import { usePlayerStore } from '../stores/PlayerStore';
 
 const isInPlaylist = (videoId: string, playlist: PlaylistType) => {
   return playlist.playlist_entries.some(entry => {
@@ -111,7 +111,12 @@ const Video = () => {
   const { appSettingsConfig } = useAppSettingsStore();
   const { userConfig } = useUserConfigStore();
 
-  const [seekToTimestamp, setSeekToTimestamp] = useState<number>();
+  const seek = usePlayerStore(state => state.seek);
+  const setAutoplay = usePlayerStore(state => state.setAutoplay);
+  const setOnVideoEnd = usePlayerStore(state => state.setOnVideoEnd);
+  const playerVideoId = usePlayerStore(state => state.video?.youtube_id);
+  const playerRefreshToken = usePlayerStore(state => state.refreshToken);
+  const loadedPlayerRefreshToken = useRef(playerRefreshToken);
   const [playlistAutoplay, setPlaylistAutoplay] = useState(
     localStorage.getItem('playlistAutoplay') === 'true',
   );
@@ -139,12 +144,17 @@ const Video = () => {
   const { data: commentsResponseData } = commentsResponse ?? {};
 
   const handleTimestampClick = (seconds: number) => {
-    setSeekToTimestamp(seconds);
+    seek(seconds);
   };
 
   useEffect(() => {
     (async () => {
-      if (refreshVideoList || videoId !== videoResponseData?.youtube_id) {
+      if (
+        refreshVideoList ||
+        videoId !== videoResponseData?.youtube_id ||
+        playerRefreshToken !== loadedPlayerRefreshToken.current
+      ) {
+        loadedPlayerRefreshToken.current = playerRefreshToken;
         const videoByIdResponse = await loadVideoById(videoId);
         setVideoResponse(videoByIdResponse);
 
@@ -167,7 +177,37 @@ const Video = () => {
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [videoId, refreshVideoList]);
+  }, [videoId, refreshVideoList, playerRefreshToken]);
+
+  useEffect(() => {
+    setAutoplay(playlistAutoplay);
+    setOnVideoEnd(() => {
+      if (!playlistAutoplay) {
+        return;
+      }
+
+      const playlist = videoPlaylistNavResponseData?.find(playlist => {
+        return playlist.playlist_meta.playlist_id === playlistIdForAutoplay;
+      });
+      const nextYoutubeId = playlist?.playlist_next?.youtube_id;
+
+      if (nextYoutubeId) {
+        navigate(Routes.Video(nextYoutubeId));
+      }
+    });
+
+    return () => {
+      setOnVideoEnd(undefined);
+    };
+  }, [
+    playlistAutoplay,
+    playlistIdForAutoplay,
+    videoPlaylistNavResponseData,
+    navigate,
+    setAutoplay,
+    setOnVideoEnd,
+    playerVideoId,
+  ]);
 
   useEffect(() => {
     localStorage.setItem('playlistAutoplay', playlistAutoplay.toString());
@@ -194,7 +234,6 @@ const Video = () => {
   const video = videoResponseData;
   const watched = video.player.watched;
   const playlistNav = videoPlaylistNavResponseData;
-  const sponsorBlock = video.sponsorblock;
   const customPlaylists = customPlaylistsResponseData?.data;
   const starRating = convertStarRating(video?.stats?.average_rating);
   const comments = commentsResponseData;
@@ -209,33 +248,8 @@ const Video = () => {
       <title>{`TA | ${video.title}`}</title>
       <ScrollToTopOnNavigate />
 
-      <VideoPlayer
-        video={video}
-        appSettings={appSettingsConfig}
-        sponsorBlock={sponsorBlock}
-        autoplay={playlistAutoplay}
-        seekToTimestamp={seekToTimestamp}
-        setSeekToTimestamp={setSeekToTimestamp}
-        onWatchStateChanged={() => {
-          setRefreshVideoList(true);
-        }}
-        onVideoEnd={() => {
-          if (!playlistAutoplay) {
-            return;
-          }
-
-          const playlist = videoPlaylistNavResponseData?.find(playlist => {
-            return playlist.playlist_meta.playlist_id === playlistIdForAutoplay;
-          });
-          const nextYoutubeId = playlist?.playlist_next?.youtube_id;
-
-          if (nextYoutubeId) {
-            navigate(Routes.Video(nextYoutubeId));
-          }
-        }}
-      />
-
-      <div className="boxed-content">
+      <div className="boxed-content watch-layout">
+        <div className="watch-main">
         <div className="title-bar">
           {cast && (
             <GoogleCast
@@ -600,18 +614,6 @@ const Video = () => {
           </>
         )}
 
-        <div className="description-box">
-          <h3>Similar Videos</h3>
-          <div className="video-list grid grid-3" id="similar-videos">
-            <VideoList
-              videoList={similarVideosResponseData}
-              viewStyle={ViewStylesEnum.Grid as ViewStylesType}
-              refreshVideoList={setRefreshVideoList}
-              allowInlinePlay={false}
-            />
-          </div>
-        </div>
-
         {video.comment_count == 0 && (
           <div className="comments-section">
             <span>Video has no comments</span>
@@ -633,6 +635,21 @@ const Video = () => {
           </div>
         )}
         <div className="boxed-content-empty" />
+        </div>
+
+        <aside className="watch-related">
+          <div className="description-box">
+            <h3>Similar Videos</h3>
+            <div className="video-list grid grid-3" id="similar-videos">
+              <VideoList
+                videoList={similarVideosResponseData}
+                viewStyle={ViewStylesEnum.Grid as ViewStylesType}
+                refreshVideoList={setRefreshVideoList}
+                allowInlinePlay={false}
+              />
+            </div>
+          </div>
+        </aside>
       </div>
 
       <PaginationDummy />

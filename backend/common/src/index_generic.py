@@ -91,6 +91,8 @@ class Pagination:
     """
 
     MAX_RESULTS = 10000
+    MIN_PAGE_SIZE = 1
+    MAX_PAGE_SIZE = 100
 
     def __init__(self, request):
         self.request = request
@@ -106,10 +108,21 @@ class Pagination:
         self.page_get = int(query_dict.get("page", 0))
 
         _ = query_dict.pop("page", False)
+        _ = query_dict.pop("page_size", False)
         self.params = query_dict.urlencode()
 
     def get_page_size(self):
-        """get default or user modified page_size"""
+        """get request override, default, or user modified page_size"""
+        requested = self.request.GET.get("page_size")
+        if requested is not None:
+            try:
+                page_size = int(requested)
+            except (TypeError, ValueError):
+                page_size = None
+            else:
+                if self.MIN_PAGE_SIZE <= page_size <= self.MAX_PAGE_SIZE:
+                    return page_size
+
         return UserConfig(self.request.user.id).get_value("page_size")
 
     def first_guess(self):

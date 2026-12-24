@@ -10,6 +10,7 @@ import { useUserAccountStore } from '../stores/UserAccountStore';
 import { UserAccountType } from '../api/loader/loadUserAccount';
 import { useAppSettingsStore } from '../stores/AppSettingsStore';
 import { AppSettingsConfigType } from '../api/loader/loadAppsettingsConfig';
+import PersistentPlayerHost from '../components/PersistentPlayerHost';
 
 type TaUpdateType = {
   version?: string;
@@ -75,6 +76,7 @@ const Base = () => {
       <Colours />
       <div className="main-content">
         <Navigation />
+        <PersistentPlayerHost />
         {/** Outlet: https://reactrouter.com/en/main/components/outlet */}
         <Outlet context={{ currentPage, setCurrentPage }} />
       </div>

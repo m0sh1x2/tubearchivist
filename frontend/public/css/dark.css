@@ -1,14 +1,13 @@
 :root {
-  --main-bg: #00202f;
-  --highlight-bg: #00293b;
+  --main-bg: #0a0a0a;
+  --highlight-bg: #161616;
   --highlight-error: #990202;
   --highlight-error-light: #c44343;
-  --highlight-bg-transparent: #00293baf;
-  --main-font: #eeeeee;
-  --accent-font-dark: #259485;
-  --accent-font-light: #97d4c8;
-  --img-filter: invert(50%) sepia(9%) saturate(2940%) hue-rotate(122deg) brightness(94%)
-    contrast(90%);
+  --highlight-bg-transparent: #161616af;
+  --main-font: #f2f2f2;
+  --accent-font-dark: #c8c8c8;
+  --accent-font-light: #f5f5f5;
+  --img-filter: invert(92%) sepia(0%) saturate(0%) hue-rotate(0deg) brightness(96%) contrast(92%);
   --img-filter-error: invert(16%) sepia(60%) saturate(3717%) hue-rotate(349deg) brightness(86%)
     contrast(120%);
   --banner: url('/img/logo-tube-archivist-dark.png');

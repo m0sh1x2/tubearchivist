@@ -53,6 +53,7 @@ type FilterType = {
   type?: VideoTypes;
   height?: string;
   liked?: boolean;
+  pageSize?: number;
 };
 
 const loadVideoListByFilter = async (filter: FilterType) => {
@@ -65,6 +66,7 @@ const loadVideoListByFilter = async (filter: FilterType) => {
   }
 
   if (filter.page) searchParams.append('page', filter.page.toString());
+  if (filter.pageSize) searchParams.append('page_size', filter.pageSize.toString());
   if (filter.watch) searchParams.append('watch', filter.watch);
   if (filter.sort) searchParams.append('sort', filter.sort);
   if (filter.order) searchParams.append('order', filter.order);
