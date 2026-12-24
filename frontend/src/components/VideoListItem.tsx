@@ -16,6 +16,7 @@ import MoveVideoMenu from './MoveVideoMenu';
 import { useState } from 'react';
 import deleteVideoProgressById from '../api/actions/deleteVideoProgressById';
 import VideoThumbnail from './VideoThumbail';
+import HoverVideoPreview from './HoverVideoPreview';
 import { ViewStylesType } from '../configuration/constants/ViewStyle';
 import { useVideoSelectionStore } from '../stores/VideoSelectionStore';
 
@@ -77,7 +78,7 @@ const VideoListItem = ({
           }
         }}
       >
-        <div className={`video-thumb-wrap ${viewStyle}`}>
+        <HoverVideoPreview video={video} viewStyle={viewStyle}>
           <div className="video-thumb">
             <VideoThumbnail videoThumbUrl={video.vid_thumb_url} />
 
@@ -103,7 +104,7 @@ const VideoListItem = ({
               <img src={iconPlay} alt="play-icon" />
             </div>
           )}
-        </div>
+        </HoverVideoPreview>
       </a>
       <div className={`video-desc ${viewStyle}`}>
         <div className="video-desc-player" id={`video-info-${video.youtube_id}`}>

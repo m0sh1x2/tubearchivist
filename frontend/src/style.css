@@ -695,11 +695,51 @@ video:-webkit-full-screen {
   bottom: 3px;
 }
 
-.video-thumb img {
+.video-thumb {
+  position: relative;
+}
+
+.video-thumb img,
+.video-hover-preview {
   width: 100%;
   position: relative;
   aspect-ratio: 16 / 9;
   background: var(--highlight-bg-transparent);
+}
+
+.video-hover-preview {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  object-fit: cover;
+  z-index: 2;
+  background: #000;
+  pointer-events: none;
+}
+
+.video-progress-bar {
+  z-index: 3;
+}
+
+.video-thumb-wrap.is-previewing > .video-play {
+  opacity: 0;
+}
+
+.video-hover-unmute {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 5;
+  padding: 4px 8px;
+  background-color: rgba(10, 10, 10, 0.82);
+  color: #f2f2f2;
+  font-size: 0.8rem;
+}
+
+.video-hover-unmute:hover {
+  background-color: #161616;
+  color: #f2f2f2;
+  transform: none;
 }
 
 .video-tags {
